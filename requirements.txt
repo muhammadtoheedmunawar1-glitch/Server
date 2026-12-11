@@ -1,0 +1,7 @@
+Flask
+requests
+psutil
+instagrapi
+Pillow
+yt-dlp
+imageio-ffmpeg
