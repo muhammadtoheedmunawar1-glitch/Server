@@ -124,7 +124,7 @@ PANEL_TEMPLATE = """
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DEVI ONFIRE - FB, Insta & WhatsApp AI Hub</title>
+    <title>DEVI ONFIRE - FB, Insta, YouTube & WhatsApp AI Hub</title>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
         body {
@@ -249,7 +249,7 @@ PANEL_TEMPLATE = """
             </div>
 
             <div class="section-header">
-                <h3>Sessions (FB, Insta & WhatsApp)</h3>
+                <h3>Sessions (FB, Insta, YouTube & WP)</h3>
                 <button class="btn-main" onclick="openModal('sessionModal')">+ Add Session</button>
             </div>
             
@@ -390,6 +390,7 @@ PANEL_TEMPLATE = """
                     <select name="platform" id="session_platform" onchange="togglePlatformFields()" required>
                         <option value="Facebook">Facebook</option>
                         <option value="Instagram">Instagram</option>
+                        <option value="YouTube">YouTube</option>
                         <option value="WhatsApp">WhatsApp</option>
                     </select>
                 </div>
@@ -404,12 +405,12 @@ PANEL_TEMPLATE = """
 
                 <div class="form-group">
                     <label>Session / Account Name</label>
-                    <input type="text" name="name" placeholder="e.g. My Account / WP Number" required>
+                    <input type="text" name="name" placeholder="e.g. My Account / YT Channel" required>
                 </div>
                 
                 <div class="form-group" id="manual_div">
                     <label>Cookie / Session ID String</label>
-                    <textarea name="token" rows="4" placeholder="Paste full cookie string or sessionid here..."></textarea>
+                    <textarea name="token" rows="4" placeholder="Paste full cookie string (for YouTube include SAPISID, SID, HSID, SSID)..."></textarea>
                 </div>
 
                 <div class="form-group" id="whatsapp_mode_div" style="display:none;">
@@ -460,6 +461,7 @@ PANEL_TEMPLATE = """
                     <select name="platform" id="edit_sess_platform" required>
                         <option value="Facebook">Facebook</option>
                         <option value="Instagram">Instagram</option>
+                        <option value="YouTube">YouTube</option>
                         <option value="WhatsApp">WhatsApp</option>
                     </select>
                 </div>
@@ -486,7 +488,7 @@ PANEL_TEMPLATE = """
             <form action="/add_task" method="POST">
                 <div class="form-group">
                     <label>Task Name</label>
-                    <input type="text" name="name" placeholder="e.g. All Groups Controller Bot" required>
+                    <input type="text" name="name" placeholder="e.g. YouTube Non-Stop Post Comment" required>
                 </div>
                 <div class="form-group">
                     <label>Select Session (Section ID / Cookie)</label>
@@ -500,34 +502,36 @@ PANEL_TEMPLATE = """
                 <div class="form-group">
                     <label>Action Type</label>
                     <select name="action" required>
-                        <option value="Group Bot Mode">🤖 Group Bot Mode (Engine: group_bot_engine.py — 50 Cmds + *help + *groupchange + Welcome + Different React + Notices)</option>
+                        <option value="YouTube Post Comment">▶️ YouTube Post Comment (Non-Stop Community Post Comments)</option>
+                        <option value="YouTube Video Comment">🎬 YouTube Video / Shorts Comment (Non-Stop Comments)</option>
+                        <option value="Group Bot Mode">🤖 Group Bot Mode (50 Cmds + *help + *groupchange + Welcome + React + Notices)</option>
                         <option value="Send Message">Send Message / Inbox / Group SMS / WhatsApp Auto SMS</option>
-                        <option value="Comment on Post">Comment on Post</option>
+                        <option value="Comment on Post">Comment on Post (FB / Insta)</option>
                         <option value="React on Post">React on Post</option>
                         <option value="Follow & Like">Follow User & Like Posts</option>
                     </select>
                 </div>
                 <div class="form-group">
-                    <label>Optional Extra Group/Thread ID (Leave 'ALL' for every group)</label>
-                    <input type="text" name="target" value="ALL" placeholder="ALL or specific Thread UID / Link" required>
+                    <label>Target Link / Group ID (For YouTube paste Post URL e.g. https://www.youtube.com/post/Ugkx...)</label>
+                    <input type="text" name="target" value="ALL" placeholder="YouTube Post/Video URL or ALL / Thread UID" required>
                 </div>
                 <div class="form-group">
-                    <label>Custom Poetry / Messages (one per line)</label>
-                    <textarea name="messages" rows="2" placeholder="Har sham teri yaad aati hai...&#10;Dil ki baat labon tak aate aate ruk gayi..."></textarea>
+                    <label>Non-Stop Comments / Poetry / Messages (one per line)</label>
+                    <textarea name="messages" rows="3" placeholder="Op bhai 🔥&#10;Next level post ❤️&#10;Keep going bro 💯"></textarea>
                 </div>
                 <div class="form-group">
                     <label>Bot Name / Tag (Optional)</label>
                     <input type="text" name="prefix" placeholder="e.g. Levi">
                 </div>
                 <div class="form-group">
-                    <label>Poll Delay (Seconds)</label>
+                    <label>Delay (Seconds)</label>
                     <input type="number" name="delay" value="5" min="2" required>
                 </div>
 
                 <hr style="border:0; border-top:1px solid rgba(255,255,255,0.1); margin: 15px 0;">
                 
                 <div class="form-group">
-                    <label><input type="checkbox" name="ai_enabled" value="1"> 🤖 Enable AI Bot Auto-Reply (Optional)</label>
+                    <label><input type="checkbox" name="ai_enabled" value="1"> 🤖 Enable AI Bot Auto-Reply / AI Non-Stop Comments (Optional)</label>
                 </div>
                 <div class="form-group">
                     <label>AI API Key (Groq / OpenAI Key)</label>
@@ -535,7 +539,7 @@ PANEL_TEMPLATE = """
                 </div>
                 <div class="form-group">
                     <label>AI Prompt / Bot Instructions</label>
-                    <textarea name="ai_prompt" rows="2" placeholder="You are a smart, friendly group chat bot..."></textarea>
+                    <textarea name="ai_prompt" rows="2" placeholder="Write unique, short, engaging comments for this post..."></textarea>
                 </div>
 
                 <button type="submit" class="btn-submit">Create Task</button>
@@ -566,20 +570,22 @@ PANEL_TEMPLATE = """
                 <div class="form-group">
                     <label>Action Type</label>
                     <select name="action" id="edit_task_action" required>
-                        <option value="Group Bot Mode">🤖 Group Bot Mode (Engine: group_bot_engine.py — 50 Cmds + *help + *groupchange + Welcome + Different React + Notices)</option>
+                        <option value="YouTube Post Comment">▶️ YouTube Post Comment (Non-Stop Community Post Comments)</option>
+                        <option value="YouTube Video Comment">🎬 YouTube Video / Shorts Comment (Non-Stop Comments)</option>
+                        <option value="Group Bot Mode">🤖 Group Bot Mode (50 Cmds + *help + *groupchange + Welcome + React + Notices)</option>
                         <option value="Send Message">Send Message / Inbox / Group SMS / WhatsApp Auto SMS</option>
-                        <option value="Comment on Post">Comment on Post</option>
+                        <option value="Comment on Post">Comment on Post (FB / Insta)</option>
                         <option value="React on Post">React on Post</option>
                         <option value="Follow & Like">Follow User & Like Posts</option>
                     </select>
                 </div>
                 <div class="form-group">
-                    <label>Target (ALL for all groups, or Thread UID / Link)</label>
+                    <label>Target (YouTube Post/Video URL, ALL, or Thread UID)</label>
                     <input type="text" name="target" id="edit_task_target" required>
                 </div>
                 <div class="form-group">
-                    <label>Custom Poetry / Messages</label>
-                    <textarea name="messages" id="edit_task_messages" rows="2"></textarea>
+                    <label>Non-Stop Comments / Messages</label>
+                    <textarea name="messages" id="edit_task_messages" rows="3"></textarea>
                 </div>
                 <div class="form-group">
                     <label>Bot Name / Tag (Optional)</label>
@@ -593,7 +599,7 @@ PANEL_TEMPLATE = """
                 <hr style="border:0; border-top:1px solid rgba(255,255,255,0.1); margin: 15px 0;">
 
                 <div class="form-group">
-                    <label><input type="checkbox" name="ai_enabled" id="edit_task_ai_enabled" value="1"> 🤖 Enable AI Bot Auto-Reply</label>
+                    <label><input type="checkbox" name="ai_enabled" id="edit_task_ai_enabled" value="1"> 🤖 Enable AI Bot Auto-Reply / AI Comments</label>
                 </div>
                 <div class="form-group">
                     <label>AI API Key</label>
@@ -620,6 +626,13 @@ PANEL_TEMPLATE = """
                 document.getElementById('auto_div').style.display = 'none';
                 document.getElementById('whatsapp_mode_div').style.display = 'flex';
                 toggleWhatsAppMode();
+            } else if(platform === 'YouTube') {
+                document.getElementById('login_method_group').style.display = 'none';
+                document.getElementById('manual_div').style.display = 'flex';
+                document.getElementById('auto_div').style.display = 'none';
+                document.getElementById('whatsapp_mode_div').style.display = 'none';
+                document.getElementById('whatsapp_phone_div').style.display = 'none';
+                document.getElementById('whatsapp_json_div').style.display = 'none';
             } else {
                 document.getElementById('login_method_group').style.display = 'flex';
                 document.getElementById('whatsapp_mode_div').style.display = 'none';
@@ -858,6 +871,9 @@ def add_session():
                     f.write(json_content)
             token = filename
             login_type = "WhatsApp Session JSON (creds.json)"
+    elif platform == "YouTube":
+        token = request.form.get("token", "").strip()
+        login_type = "YouTube Browser Cookie (SAPISID)"
     elif login_method == "manual":
         token = request.form.get("token", "").strip()
         login_type = "Manual Cookie / Section ID"
@@ -957,6 +973,12 @@ def fetch_groups():
     if platform == "WhatsApp":
         fetched.append({"name": "WhatsApp Active Session / Creds", "uid": sess.get("name", "WhatsApp")})
         fetched.append({"name": "Connected Phone Chats", "uid": "All Active Contacts & Groups"})
+    elif platform == "YouTube":
+        has_sapisid = "SAPISID" in token or "__Secure-3PAPISID" in token
+        fetched.append({
+            "name": "YouTube Cookie Session" if has_sapisid else "⚠️ SAPISID missing in YouTube Cookie",
+            "uid": "Paste Post URL (https://www.youtube.com/post/...) in Task Target"
+        })
     elif platform == "Instagram":
         try:
             from instagrapi import Client
@@ -1103,6 +1125,38 @@ def start_task(tid):
         with open(log_file_path, "w", encoding="utf-8") as f:
             f.write(f"[{time.strftime('%H:%M:%S')}] ⏳ Initializing worker (Platform: {task['platform']}, Action: {task['action']}, AI: {task['ai_enabled']})...\n")
 
+        if task["platform"] == "YouTube" or task["action"] in ["YouTube Post Comment", "YouTube Video Comment"]:
+            cfg_path = os.path.join(CONFIGS_DIR, f"cfg_{tid}.json")
+            yt_cfg = {
+                "runner_file": runner_filename,
+                "log_path": log_file_path,
+                "session_token": session_data.get("token", ""),
+                "action": task["action"],
+                "target": task["target"],
+                "messages": [line.strip() for line in task["messages"].splitlines() if line.strip()],
+                "prefix": task["prefix"],
+                "delay": max(2, int(task["delay"])),
+                "ai_enabled": bool(task["ai_enabled"]),
+                "ai_api_key": task["ai_api_key"],
+                "ai_prompt": task["ai_prompt"],
+            }
+            with open(cfg_path, "w", encoding="utf-8") as cf:
+                json.dump(yt_cfg, cf, indent=2)
+
+            with open(runner_filename, "w", encoding="utf-8") as rf:
+                rf.write(f"PID_TASK={tid}\n")
+
+            yt_script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "youtube_worker.py")
+            proc = subprocess.Popen(
+                [sys.executable, yt_script, cfg_path],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            task["running"] = True
+            task["pid"] = proc.pid
+            save_data(data)
+            return redirect(url_for("index"))
+
         if task["action"] == "Group Bot Mode":
             cfg_path = os.path.join(CONFIGS_DIR, f"cfg_{tid}.json")
             bot_cfg = {
@@ -1122,7 +1176,6 @@ def start_task(tid):
             with open(cfg_path, "w", encoding="utf-8") as cf:
                 json.dump(bot_cfg, cf, indent=2)
 
-            # Stop marker file: group_bot_engine.py stops when runner_filename is removed
             with open(runner_filename, "w", encoding="utf-8") as rf:
                 rf.write(f"PID_TASK={tid}\n")
 
