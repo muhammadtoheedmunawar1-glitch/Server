@@ -13,7 +13,8 @@ class YouTubeCommentEngine:
         self.log_path = cfg.get("log_path", "youtube_bot.log")
         self.cookie_str = cfg.get("session_token", "")
         self.action = cfg.get("action", "YouTube Post Comment")
-        self.target = cfg.get("target", "").strip()
+        self.raw_target = cfg.get("target", "").strip()
+        self.target = self._normalize_target_url(self.raw_target)
         self.messages = cfg.get("messages", [])
         self.prefix = cfg.get("prefix", "").strip()
         self.delay = max(2, int(cfg.get("delay", 5)))
@@ -24,7 +25,7 @@ class YouTubeCommentEngine:
         self.session = requests.Session()
         self.cookies = {}
         self.api_key = None
-        self.client_version = "2.20261201.01.00"
+        self.client_version = "2.20261212.01.00"
         self.visitor_data = ""
         self.create_comment_params = None
 
@@ -34,6 +35,15 @@ class YouTubeCommentEngine:
         os.makedirs(os.path.dirname(self.log_path) or ".", exist_ok=True)
         with open(self.log_path, "a", encoding="utf-8") as lf:
             lf.write(f"[{time.strftime('%H:%M:%S')}] {msg}\n")
+
+    @staticmethod
+    def _normalize_target_url(url: str) -> str:
+        if not url:
+            return ""
+        shorts_m = re.search(r"youtube\.com/shorts/([A-Za-z0-9_-]+)", url)
+        if shorts_m:
+            return f"https://www.youtube.com/watch?v={shorts_m.group(1)}"
+        return url
 
     def _setup_session(self):
         for item in self.cookie_str.split(";"):
@@ -63,13 +73,31 @@ class YouTubeCommentEngine:
         digest = hashlib.sha1(f"{ts} {sapisid} {origin}".encode("utf-8")).hexdigest()
         return f"SAPISIDHASH {ts}_{digest}"
 
+    def _build_api_headers(self) -> dict:
+        auth_header = self._generate_sapisidhash()
+        headers = {
+            "Content-Type": "application/json",
+            "X-YouTube-Client-Name": "1",
+            "X-YouTube-Client-Version": self.client_version,
+            "Origin": "https://www.youtube.com",
+            "Referer": self.target or "https://www.youtube.com/",
+        }
+        if self.visitor_data:
+            headers["X-Goog-Visitor-Id"] = self.visitor_data
+        if auth_header:
+            headers["Authorization"] = auth_header
+        return headers
+
     def _extract_yt_context(self) -> bool:
         if not self.target:
             self.log("❌ Target YouTube Post / Video URL empty hai!")
             return False
 
         try:
+            if self.raw_target != self.target:
+                self.log(f"🔄 Normalized Shorts URL to Watch URL: {self.target}")
             self.log(f"🔍 Fetching YouTube target page: {self.target}")
+
             res = self.session.get(self.target, timeout=15)
             if res.status_code != 200:
                 self.log(f"❌ YouTube page load failed (HTTP {res.status_code})")
@@ -89,19 +117,27 @@ class YouTubeCommentEngine:
             if vis_m:
                 self.visitor_data = vis_m.group(1)
 
-            # Extract createCommentParams token from initial data for Post or Video
+            if not self.api_key:
+                self.log("❌ INNERTUBE_API_KEY nahi mila — check karein ke YouTube cookies fresh hain.")
+                return False
+
+            # 1) Direct createCommentParams in page payload
             params_matches = re.findall(r'"createCommentParams"\s*:\s*"([^"]+)"', html)
             if params_matches:
                 self.create_comment_params = params_matches[0]
                 self.log("✅ YouTube Comment Endpoint & Post Token locked!")
                 return True
 
-            # Fallback: extract continuation token and fetch comment box params
-            cont_m = re.search(r'"continuationCommand"\s*:\s*\{\s*"token"\s*:\s*"([^"]+)"', html)
-            if cont_m and self.api_key:
-                cont_token = cont_m.group(1)
-                next_url = f"https://www.youtube.com/youtubei/v1/next?key={self.api_key}"
-                headers = self._build_api_headers()
+            # 2) Continuation tokens via /youtubei/v1/next
+            cont_tokens = list(dict.fromkeys(
+                re.findall(r'"continuationCommand"\s*:\s*\{\s*"token"\s*:\s*"([^"]+)"', html)
+                + re.findall(r'"token"\s*:\s*"([^"]+)"\s*,\s*"clickTrackingParams"[^}]*"comment', html)
+            ))
+
+            next_url = f"https://www.youtube.com/youtubei/v1/next?key={self.api_key}"
+            headers = self._build_api_headers()
+
+            for tok in cont_tokens[:5]:
                 payload = {
                     "context": {
                         "client": {
@@ -109,7 +145,7 @@ class YouTubeCommentEngine:
                             "clientVersion": self.client_version,
                         }
                     },
-                    "continuation": cont_token,
+                    "continuation": tok,
                 }
                 n_res = self.session.post(next_url, headers=headers, json=payload, timeout=15)
                 if n_res.status_code == 200:
@@ -119,26 +155,11 @@ class YouTubeCommentEngine:
                         self.log("✅ YouTube Comment Token fetched via continuation!")
                         return True
 
-            self.log("⚠️ createCommentParams nahi mila — check karein ke URL valid YouTube Post (/post/...) ya Video hai aur cookies fresh hain.")
+            self.log("⚠️ createCommentParams nahi mila — URL valid Post (/post/...) ya Video (/watch?v=...) ho aur comments disabled na hon.")
             return False
         except Exception as e:
             self.log(f"❌ YouTube context extraction error: {str(e)}")
             return False
-
-    def _build_api_headers(self) -> dict:
-        auth_header = self._generate_sapisidhash()
-        headers = {
-            "Content-Type": "application/json",
-            "X-YouTube-Client-Name": "1",
-            "X-YouTube-Client-Version": self.client_version,
-            "Origin": "https://www.youtube.com",
-            "Referer": self.target,
-        }
-        if self.visitor_data:
-            headers["X-Goog-Visitor-Id"] = self.visitor_data
-        if auth_header:
-            headers["Authorization"] = auth_header
-        return headers
 
     def get_ai_comment(self, round_idx: int):
         if not self.ai_api_key:
@@ -171,6 +192,7 @@ class YouTubeCommentEngine:
     def post_comment(self, comment_text: str) -> bool:
         if not self.api_key or not self.create_comment_params:
             if not self._extract_yt_context():
+                self.log(f"⏭️ Skipped (no comment token): {comment_text}")
                 return False
 
         if not self._generate_sapisidhash():
@@ -199,7 +221,6 @@ class YouTubeCommentEngine:
                     return True
                 err_txt = json.dumps(data)[:220]
                 self.log(f"⚠️ YouTube API response warning: {err_txt}")
-                # Refresh params in case token rotated
                 self.create_comment_params = None
                 return False
             else:
