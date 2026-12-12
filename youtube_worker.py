@@ -59,13 +59,16 @@ class YouTubeCommentEngine:
             "Referer": self.target or "https://www.youtube.com/",
         })
 
-    def _generate_sapisidhash(self) -> str:
-        sapisid = (
+    def _get_sapisid(self) -> str:
+        return (
             self.cookies.get("SAPISID")
             or self.cookies.get("__Secure-3PAPISID")
             or self.cookies.get("__Secure-1PAPISID")
             or ""
         )
+
+    def _generate_sapisidhash(self) -> str:
+        sapisid = self._get_sapisid()
         if not sapisid:
             return ""
         ts = str(int(time.time()))
@@ -88,6 +91,17 @@ class YouTubeCommentEngine:
             headers["Authorization"] = auth_header
         return headers
 
+    def _log_diagnostics(self, html: str, status_code: int):
+        has_sapisid = bool(self._get_sapisid())
+        has_sid = bool(self.cookies.get("SID") or self.cookies.get("__Secure-3PSID") or self.cookies.get("__Secure-1PSID"))
+        logged_in_hint = ('"LOGGED_IN":true' in html) or ("CONSENT" not in html[:1200] and has_sapisid)
+        cont_count = len(re.findall(r'"continuationCommand"\s*:\s*\{\s*"token"\s*:', html))
+        self.log(
+            f"🧪 Debug -> HTTP={status_code} | KeysParsed={len(self.cookies)} | "
+            f"SAPISID={has_sapisid} | SID={has_sid} | APIKey={bool(self.api_key)} | "
+            f"LoggedInHint={logged_in_hint} | Continuations={cont_count}"
+        )
+
     def _extract_yt_context(self) -> bool:
         if not self.target:
             self.log("❌ Target YouTube Post / Video URL empty hai!")
@@ -99,10 +113,6 @@ class YouTubeCommentEngine:
             self.log(f"🔍 Fetching YouTube target page: {self.target}")
 
             res = self.session.get(self.target, timeout=15)
-            if res.status_code != 200:
-                self.log(f"❌ YouTube page load failed (HTTP {res.status_code})")
-                return False
-
             html = res.text
 
             key_m = re.search(r'"INNERTUBE_API_KEY"\s*:\s*"([^"]+)"', html)
@@ -117,8 +127,14 @@ class YouTubeCommentEngine:
             if vis_m:
                 self.visitor_data = vis_m.group(1)
 
+            self._log_diagnostics(html, res.status_code)
+
+            if res.status_code != 200:
+                self.log(f"❌ YouTube page load failed (HTTP {res.status_code})")
+                return False
+
             if not self.api_key:
-                self.log("❌ INNERTUBE_API_KEY nahi mila — check karein ke YouTube cookies fresh hain.")
+                self.log("❌ INNERTUBE_API_KEY nahi mila — check karein ke YouTube cookies fresh hain ya consent/block page to nahi aa raha.")
                 return False
 
             # 1) Direct createCommentParams in page payload
@@ -137,7 +153,7 @@ class YouTubeCommentEngine:
             next_url = f"https://www.youtube.com/youtubei/v1/next?key={self.api_key}"
             headers = self._build_api_headers()
 
-            for tok in cont_tokens[:5]:
+            for idx_tok, tok in enumerate(cont_tokens[:5]):
                 payload = {
                     "context": {
                         "client": {
@@ -148,12 +164,13 @@ class YouTubeCommentEngine:
                     "continuation": tok,
                 }
                 n_res = self.session.post(next_url, headers=headers, json=payload, timeout=15)
-                if n_res.status_code == 200:
+                found_in_next = bool(re.search(r'"createCommentParams"\s*:\s*"([^"]+)"', n_res.text))
+                self.log(f"🧪 Debug /next #{idx_tok + 1} -> HTTP={n_res.status_code} | TokenFound={found_in_next}")
+                if n_res.status_code == 200 and found_in_next:
                     p_m = re.search(r'"createCommentParams"\s*:\s*"([^"]+)"', n_res.text)
-                    if p_m:
-                        self.create_comment_params = p_m.group(1)
-                        self.log("✅ YouTube Comment Token fetched via continuation!")
-                        return True
+                    self.create_comment_params = p_m.group(1)
+                    self.log("✅ YouTube Comment Token fetched via continuation!")
+                    return True
 
             self.log("⚠️ createCommentParams nahi mila — URL valid Post (/post/...) ya Video (/watch?v=...) ho aur comments disabled na hon.")
             return False
